@@ -13,7 +13,8 @@ import argparse, json, os, sys, time, urllib.parse, urllib.request, urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 
-API = "https://graph.instagram.com/v25.0"
+HOST = os.environ.get("IG_API_HOST", "graph.facebook.com")  # tokens EAA... usam graph.facebook.com; tokens IGAA... usam graph.instagram.com
+API = f"https://{HOST}/v25.0"
 REPO = os.environ.get("GITHUB_REPOSITORY", "CarneiroGabriel/recredit-instagram")
 BRANCH = os.environ.get("PUBLISH_BRANCH", "main")
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +36,21 @@ def call(method, path, params):
         # nunca imprimir o token
         body = body.replace(params.get("access_token", "x"), "***")
         sys.exit(f"Erro da API em {path}: HTTP {e.code} {body}")
+
+
+def check(token, user_id):
+    """Mostra validade e permissões do token, sem imprimir o token."""
+    app_id, secret = os.environ.get("IG_APP_ID", "").strip(), os.environ.get("IG_APP_SECRET", "").strip()
+    if app_id and secret:
+        d = call("GET", "debug_token", {"input_token": token, "access_token": f"{app_id}|{secret}"}).get("data", {})
+        exp = d.get("expires_at")
+        quando = "nunca expira" if exp == 0 else datetime.fromtimestamp(exp, timezone.utc).isoformat()
+        print(f"Tipo: {d.get('type')} | válido: {d.get('is_valid')} | expira: {quando}")
+        print(f"Permissões: {', '.join(d.get('scopes', []))}")
+    else:
+        print("IG_APP_ID/IG_APP_SECRET ausentes: não consigo ver a validade.")
+    r = call("GET", user_id, {"fields": "username", "access_token": token})
+    print(f"Conta Instagram acessível: @{r.get('username')}")
 
 
 def wait_ready(container, token):
@@ -72,6 +88,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--force", help="nome da pasta do post para publicar agora")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--check", action="store_true", help="só checa o token e a conta")
     a = ap.parse_args()
     token = (os.environ.get("IG_TOKEN") or "").strip().strip("\"'")
     user_id = (os.environ.get("IG_USER_ID") or "").strip().strip("\"'")
@@ -80,6 +97,9 @@ def main():
         print(f"Token lido: {len(token)} caracteres, começa com '{token[:4]}'. ID lido: {len(user_id)} caracteres.")
     if not a.dry_run and not (token and user_id):
         sys.exit("Faltam os segredos IG_TOKEN e IG_USER_ID")
+    if a.check:
+        check(token, user_id)
+        return
     now = datetime.now(timezone.utc)
     todo = []
     for pj in sorted((ROOT / "posts").glob("*/post.json")):

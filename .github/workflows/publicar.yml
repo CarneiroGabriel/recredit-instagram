@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: "Pasta do post para publicar agora (ex.: teste-publicacao). Deixe vazio para o modo normal."
+        description: "Pasta do post para publicar agora (ex.: teste-publicacao), ou a palavra check para só conferir o token. Vazio = modo normal."
         required: false
         default: ""
 
@@ -29,8 +29,12 @@ jobs:
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_APP_ID: ${{ secrets.IG_APP_ID }}
+          IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
         run: |
-          if [ -n "${{ inputs.force }}" ]; then
+          if [ "${{ inputs.force }}" = "check" ]; then
+            python scripts/publish.py --check
+          elif [ -n "${{ inputs.force }}" ]; then
             python scripts/publish.py --force "${{ inputs.force }}"
           else
             python scripts/publish.py
