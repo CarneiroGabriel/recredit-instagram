@@ -1,0 +1,46 @@
+name: Publicar no Instagram
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # todo dia, 7 minutos depois de cada hora cheia
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Pasta do post para publicar agora (ex.: teste-publicacao). Deixe vazio para o modo normal."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Publicar posts no horário
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        run: |
+          if [ -n "${{ inputs.force }}" ]; then
+            python scripts/publish.py --force "${{ inputs.force }}"
+          else
+            python scripts/publish.py
+          fi
+      - name: Gravar o resultado no repositório
+        run: |
+          if [ -n "$(git status --porcelain posts)" ]; then
+            git config user.name "publicador-recredit"
+            git config user.email "publicador@users.noreply.github.com"
+            git add posts
+            git commit -m "Publicação registrada"
+            git push
+          fi
