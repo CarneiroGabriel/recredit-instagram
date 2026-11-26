@@ -73,7 +73,11 @@ def main():
     ap.add_argument("--force", help="nome da pasta do post para publicar agora")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    token, user_id = os.environ.get("IG_TOKEN"), os.environ.get("IG_USER_ID")
+    token = (os.environ.get("IG_TOKEN") or "").strip().strip("\"'")
+    user_id = (os.environ.get("IG_USER_ID") or "").strip().strip("\"'")
+    if token:
+        # só tamanho e 4 primeiras letras: ajuda a achar erro de colagem sem expor o token
+        print(f"Token lido: {len(token)} caracteres, começa com '{token[:4]}'. ID lido: {len(user_id)} caracteres.")
     if not a.dry_run and not (token and user_id):
         sys.exit("Faltam os segredos IG_TOKEN e IG_USER_ID")
     now = datetime.now(timezone.utc)
