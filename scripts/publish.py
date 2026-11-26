@@ -42,11 +42,14 @@ def check(token, user_id):
     """Mostra validade e permissões do token, sem imprimir o token."""
     app_id, secret = os.environ.get("IG_APP_ID", "").strip(), os.environ.get("IG_APP_SECRET", "").strip()
     if app_id and secret:
-        d = call("GET", "debug_token", {"input_token": token, "access_token": f"{app_id}|{secret}"}).get("data", {})
-        exp = d.get("expires_at")
-        quando = "nunca expira" if exp == 0 else datetime.fromtimestamp(exp, timezone.utc).isoformat()
-        print(f"Tipo: {d.get('type')} | válido: {d.get('is_valid')} | expira: {quando}")
-        print(f"Permissões: {', '.join(d.get('scopes', []))}")
+        try:
+            d = call("GET", "debug_token", {"input_token": token, "access_token": f"{app_id}|{secret}"}).get("data", {})
+            exp = d.get("expires_at")
+            quando = "nunca expira" if exp == 0 else datetime.fromtimestamp(exp, timezone.utc).isoformat()
+            print(f"Tipo: {d.get('type')} | válido: {d.get('is_valid')} | expira: {quando}")
+            print(f"Permissões: {', '.join(d.get('scopes', []))}")
+        except SystemExit as e:
+            print(f"Não consegui ver a validade (provavelmente App ID/Secret do Instagram em vez do app Meta). Seguindo. Detalhe: {e}")
     else:
         print("IG_APP_ID/IG_APP_SECRET ausentes: não consigo ver a validade.")
     r = call("GET", user_id, {"fields": "username", "access_token": token})
